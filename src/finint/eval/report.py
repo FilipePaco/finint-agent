@@ -272,7 +272,11 @@ def build_eval_report(
             "Each configuration is compared with `main` restricted to exactly the alerts it ran. "
             "`harness-v2`: coverage gate (detect_patterns, counterparties, trace_flows and "
             "screening must run on the alerted account before a case is accepted), calibrated "
-            "base rate and a decision rubric in the prompt, stricter reviewer on closures. "
+            "base rate and a decision rubric in the prompt, stricter reviewer on closures "
+            "(recorded before the typology vocabulary of ADR-03.9, so its prompt differs "
+            "slightly from the current v2 prompt). "
+            "`harness-v3`: harness-v2 plus counterparty screening in code (ADR-03.10) and "
+            "multi-account typology candidates with the typology gate (ADR-03.11). "
             "`flash-reviewer`: Gemini Flash as reviewer (free tier: 20 requests a day).",
             _table(
                 [
