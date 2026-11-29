@@ -42,11 +42,15 @@ class EvalConfig:
     # v1 = baseline prompts, no coverage gate, no harness counterparty screening (ADR-03.10),
     # no multi-account typology signals (ADR-03.11)
     harness: str = "v2"
+    # Harness v3 additions (off in harness-v2 so it stays close to its recorded results)
+    counterparty_screening: bool = True  # ADR-03.10
+    typology_signals: bool = True  # ADR-03.11
 
 
 CONFIGS = {
     "main": EvalConfig("main", harness="v1"),
-    "harness-v2": EvalConfig("harness-v2"),
+    "harness-v2": EvalConfig("harness-v2", counterparty_screening=False, typology_signals=False),
+    "harness-v3": EvalConfig("harness-v3"),
     "flash-reviewer": EvalConfig("flash-reviewer", reviewer_model="gemini-3.5-flash"),
     "flash-investigator": EvalConfig("flash-investigator", investigator_model="gemini-3.5-flash"),
     "no-skills": EvalConfig("no-skills", use_skills=False),
@@ -71,6 +75,10 @@ def configure(base: Runtime, cfg: EvalConfig, make_model: Callable[[str], Any] |
             screen_counterparties=False,
             typology_signals=False,
         )
+    if not cfg.counterparty_screening:
+        rt = replace(rt, screen_counterparties=False)
+    if not cfg.typology_signals:
+        rt = replace(rt, typology_signals=False)
     if not cfg.use_skills:
         rt = replace(rt, skills=SkillLibrary(None))
     for role, model in (("investigator", cfg.investigator_model), ("reviewer", cfg.reviewer_model)):

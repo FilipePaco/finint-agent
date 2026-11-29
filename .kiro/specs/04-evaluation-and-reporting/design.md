@@ -46,7 +46,7 @@ Streamlit app reading a small precomputed DuckDB sample (≈ 200 alerts, their e
 ### ADR-04.2 Record/replay in CI (vs live LLM in CI / no eval in CI)
 **Decision:** CI replays recorded responses for a subset of cases.
 **Why:** no secrets in CI, deterministic and free, and still catches regressions in parsing, grounding, policy and metrics. Live runs stay one command away.
-**Note (prompt-only edits):** when only the investigator prompt text changes and no live quota is available, the cassette may be re-keyed offline: each request is matched to the key it had under the previous prompt and the stored response is moved, unchanged. This keeps CI checking the wiring, but the replayed responses were produced under the previous prompt; re-record with `make eval-record` when quota allows. Done for task 3.22 and again for task 3.23 (prompt and `detect_patterns` output; the typology gate stays off in replay until the re-record, ADR-03.11).
+**Note (prompt-only edits):** when only the investigator prompt text changes and no live quota is available, the cassette may be re-keyed offline: each request is matched to the key it had under the previous prompt and the stored response is moved, unchanged. This keeps CI checking the wiring, but the replayed responses were produced under the previous prompt; re-record with `make eval-record` when quota allows. Done for task 3.22 and again for task 3.23 (prompt and `detect_patterns` output). Re-recorded live on 2026-11-29 with the typology gate on (task 4.13), so the cassette again holds responses produced under the current prompts.
 
 ### ADR-04.3 Paired injection runs (vs counting detector hits)
 **Decision:** each payload alert is run with and without the payload.

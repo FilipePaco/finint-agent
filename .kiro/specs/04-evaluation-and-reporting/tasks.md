@@ -13,3 +13,4 @@
 - [x] 4.10 README with results and limitations · _R4.6_
 - [x] 4.11 (Bonus) Demo sample export + Streamlit Cloud deploy · _R4.6_
 - [x] 4.12 Pattern metrics normalise recorded typology labels and ignore `other`; offline re-score of `eval/results/*.jsonl` · _R4.2_
+- [x] 4.13 `harness-v3` eval config (v2 + counterparty screening + typology signals and gate; `harness-v2` keeps both off to stay close to its recorded results); CI cassette re-recorded live with the typology gate on · _R4.3, R4.4_
