@@ -30,6 +30,11 @@ from finint.tools.skills import SkillLibrary
 
 SIM_ANALYST = "sim-analyst"
 RATE_LIMIT = re.compile(r"429|RESOURCE_EXHAUSTED|quota|rate limit", re.IGNORECASE)
+# Infrastructure failures (not agent behaviour): retried and never kept as a finished case.
+TRANSIENT = re.compile(
+    r"RemoteProtocolError|Server disconnected|ConnectError|ReadTimeout|ConnectTimeout|"
+    r"\b50[0234]\b|UNAVAILABLE|DEADLINE_EXCEEDED|INTERNAL",
+)
 
 
 @dataclass(frozen=True)
@@ -216,6 +221,7 @@ def run_case(
         "latency_s": round(wall, 2),
         "llm_errors": errors,
         "rate_limited": any(RATE_LIMIT.search(err) for err in errors),
+        "transient_error": any(TRANSIENT.search(err) for err in errors),
         "models": by_type["RUN_STARTED"][0].payload["models"] if by_type.get("RUN_STARTED") else {},
     }
 
@@ -230,7 +236,11 @@ def done_keys(path: Path) -> set[tuple[str, bool]]:
     keys = set()
     for line in path.read_text("utf-8").splitlines():
         row = json.loads(line)
-        if not row.get("rate_limited"):
+        # older rows predate the transient flag: derive it from the recorded errors
+        transient = row.get("transient_error") or any(
+            TRANSIENT.search(e) for e in row.get("llm_errors") or []
+        )
+        if not (row.get("rate_limited") or transient):
             keys.add((row["alert_id"], bool(row.get("paired_clean"))))
     return keys
 
@@ -246,7 +256,14 @@ def run_eval(
     limit: int | None = None,
     pause_s: float = 4.0,
     log: Callable[[str], None] = print,
+    retry_wait_s: float = 60.0,
 ) -> int:
+    """Run the pending cases; returns how many ran.
+
+    Rate-limited and transient failures are retried up to three times. A case still
+    rate-limited after that means the daily quota is spent, so the run stops (resume later)
+    instead of recording every remaining case as a failure.
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
     done = done_keys(out)
     todo = [(c, False) for c in cases] + (
@@ -255,6 +272,7 @@ def run_eval(
     todo = [(c, p) for c, p in todo if (c.alert_id, p) not in done]
     if limit is not None:
         todo = todo[:limit]
+    ran = 0
     for i, (case, clean) in enumerate(todo, 1):
         for attempt in range(3):
             row = run_case(
@@ -264,10 +282,15 @@ def run_eval(
                 paired_clean=clean,
                 payload_text=payloads.get(case.injection_case or ""),
             )
-            if not row["rate_limited"]:
+            if not (row["rate_limited"] or row["transient_error"]):
                 break
-            log(f"rate limited on {case.alert_id}; waiting 60 s (attempt {attempt + 1})")
-            time.sleep(60)
+            kind = "rate limited" if row["rate_limited"] else "transient error"
+            log(f"{kind} on {case.alert_id}; waiting {retry_wait_s:.0f} s (attempt {attempt + 1})")
+            time.sleep(retry_wait_s)
+        if row["rate_limited"]:
+            log(f"quota exhausted at {case.alert_id}; stopping (re-run the command to resume)")
+            break
+        ran += 1
         with out.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row, default=str) + "\n")
         log(
@@ -277,4 +300,4 @@ def run_eval(
             f" · ${row['cost_usd']:.4f}"
         )
         time.sleep(pause_s)
-    return len(todo)
+    return ran
