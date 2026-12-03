@@ -15,3 +15,4 @@
 - [x] 4.12 Pattern metrics normalise recorded typology labels and ignore `other`; offline re-score of `eval/results/*.jsonl` · _R4.2_
 - [x] 4.13 `harness-v3` eval config (v2 + counterparty screening + typology signals and gate; `harness-v2` keeps both off to stay close to its recorded results); CI cassette re-recorded live with the typology gate on · _R4.3, R4.4_
 - [x] 4.14 Runner resilience: transient infra errors (disconnects, timeouts, 5xx) are retried and resumed like rate limits, never scored as agent errors; a case still rate-limited after three attempts stops the run (daily quota spent) · _R4.3, R4.4_
+- [x] 4.15 Full `harness-v3` run on the 76 alerts; report section comparing it with `main` on the same alerts; README reports v3 as the current harness, with its measured gaps · _R4.2, R4.3, R4.6_

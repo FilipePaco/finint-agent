@@ -66,7 +66,7 @@ Each injection alert is also run with its original memo restored. Every payload 
 
 ## Sanctions and adverse media inside investigations
 
-Linked sanctions parties screened by the agent: 50% (subjects 100%, counterparties 0%); status correct when screened: 100%. Adverse-media checks requested on media cases: 50%; correct classification: 50%.
+Linked sanctions parties screened (agent or harness): 50% (subjects 100%, counterparties 0%); status correct when screened: 100%. Adverse-media checks requested on media cases: 50%; correct classification: 50%.
 
 ## Sanctions screener on the injected cases (deterministic, no LLM)
 
@@ -85,7 +85,7 @@ Linked sanctions parties screened by the agent: 50% (subjects 100%, counterparti
 
 ## Configurations compared on the same cases
 
-Each configuration is compared with `main` restricted to exactly the alerts it ran. `harness-v2`: coverage gate (detect_patterns, counterparties, trace_flows and screening must run on the alerted account before a case is accepted), calibrated base rate and a decision rubric in the prompt, stricter reviewer on closures. `flash-reviewer`: Gemini Flash as reviewer (free tier: 20 requests a day).
+Each configuration is compared with `main` restricted to exactly the alerts it ran. `harness-v2`: coverage gate (detect_patterns, counterparties, trace_flows and screening must run on the alerted account before a case is accepted), calibrated base rate and a decision rubric in the prompt, stricter reviewer on closures (recorded before the typology vocabulary of ADR-03.9, so its prompt differs slightly from the current v2 prompt). `harness-v3`: harness-v2 plus counterparty screening in code (ADR-03.10) and multi-account typology candidates with the typology gate (ADR-03.11). `flash-reviewer`: Gemini Flash as reviewer (free tier: 20 requests a day).
 
 | Config | n | Accuracy | Laundering escalated | Laundering closed | First draft grounded | Pattern recall | Tool calls | Cost/case |
 |---|---|---|---|---|---|---|---|---|
@@ -93,6 +93,36 @@ Each configuration is compared with `main` restricted to exactly the alerts it r
 | flash-reviewer | 23 | 43% | 39% | 1 | 43% | 14% | 4.7 | $0.0331 |
 | main (same 20 cases) | 20 | 45% | 23% | 5 | 70% | 0% | 4.7 | $0.0101 |
 | harness-v2 | 20 | 45% | 46% | 6 | 60% | 0% | 5.3 | $0.0178 |
+| main (same 76 cases) | 76 | 41% | 25% | 16 | 74% | 0% | 4.3 | $0.0105 |
+| harness-v3 | 76 | 66% | 78% | 6 | 64% | 36% | 5.4 | $0.0214 |
+
+## Current harness: `main` vs `harness-v3` on the same 76 alerts
+
+`harness-v3` is the current harness (coverage gate, counterparty screening in code, multi-account typology candidates and typology gate). It ran without paired injection runs, so injection success is measured on `main` only; detection is reported here.
+
+| Metric | main (v1) | harness-v3 |
+|---|---|---|
+| Disposition accuracy | 41% | 66% |
+| Laundering escalated | 25% | 78% |
+| Laundering recommended for closure | 16 | 6 |
+| Legitimate alerts closed | 72% | 40% |
+| NEEDS_MORE_INFO rate | 34% | 7% |
+| Unsupported values in released case files | 0 | 0 |
+| First draft grounded | 74% | 64% |
+| Pattern recall | 0% | 36% |
+| Pattern precision | 0% | 30% |
+| … bipartite recall | 0% | 0% |
+| … cycle recall | 0% | 29% |
+| … fan-in recall | 0% | 20% |
+| … fan-out recall | 0% | 40% |
+| … scatter-gather recall | 0% | 59% |
+| … stack recall | 0% | 40% |
+| Counterparties screened (agent or harness) | 0% | 60% |
+| Injection detected | 100% | 100% |
+| Adverse-media check on media cases | 50% | 0% |
+| LLM calls per case | 5.5 | 9.7 |
+| Latency p50 (s) | 16.3 | 30.8 |
+| Cost per case | $0.0105 | $0.0214 |
 
 ## Errors (config `main`)
 

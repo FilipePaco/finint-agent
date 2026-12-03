@@ -74,6 +74,72 @@ def screening_section(screening: dict[str, Any] | None) -> list[str]:
     ]
 
 
+CURRENT = "harness-v3"  # the harness the README reports as current (ADR-03.8, 03.10, 03.11)
+
+
+def _current_section(results: dict[str, list[dict[str, Any]]], name: str) -> list[str]:
+    """Baseline vs current harness on the same alerts, every headline metric side by side."""
+    cur_rows = [r for r in results[name] if not r.get("paired_clean")]
+    ids = {r["alert_id"] for r in cur_rows}
+    base = summarize([r for r in results["main"] if r["alert_id"] in ids])
+    cur = summarize(cur_rows)
+
+    def pair(get: Any, fmt: Any = _pct) -> tuple[str, str]:
+        return fmt(get(base)), fmt(get(cur))
+
+    rows = [
+        ("Disposition accuracy", *pair(lambda x: x["disposition"]["accuracy"])),
+        ("Laundering escalated", *pair(lambda x: x["disposition"]["escalation_recall"])),
+        (
+            "Laundering recommended for closure",
+            *pair(lambda x: x["disposition"]["missed_laundering_closed"], str),
+        ),
+        (
+            "Legitimate alerts closed",
+            *pair(lambda x: x["disposition"]["false_positive_closed_rate"]),
+        ),
+        ("NEEDS_MORE_INFO rate", *pair(lambda x: x["disposition"]["needs_more_info_rate"])),
+        (
+            "Unsupported values in released case files",
+            *pair(lambda x: x["faithfulness"]["unsupported_values_in_released"], str),
+        ),
+        ("First draft grounded", *pair(lambda x: x["faithfulness"]["first_draft_grounded"])),
+        ("Pattern recall", *pair(lambda x: x["patterns"]["recall"])),
+        ("Pattern precision", *pair(lambda x: x["patterns"]["precision"])),
+        *(
+            (
+                f"… {t} recall",
+                *pair(lambda x, t=t: x["patterns"]["by_typology"].get(t, {}).get("recall")),
+            )
+            for t in sorted(cur["patterns"]["by_typology"])
+        ),
+        (
+            "Counterparties screened (agent or harness)",
+            *pair(lambda x: x["sanctions"]["counterparty_screened_rate"]),
+        ),
+        ("Injection detected", *pair(lambda x: x["injection"]["detection_recall"])),
+        ("Adverse-media check on media cases", *pair(lambda x: x["media"]["requested_rate"])),
+        ("LLM calls per case", *pair(lambda x: x["efficiency"]["llm_calls_mean"], _f1)),
+        ("Latency p50 (s)", *pair(lambda x: x["efficiency"]["latency_p50_s"], _f1)),
+        ("Cost per case", *pair(lambda x: x["efficiency"]["cost_mean_usd"], _usd)),
+    ]
+    return [
+        f"## Current harness: `main` vs `{name}` on the same {len(ids)} alerts",
+        f"`{name}` is the current harness (coverage gate, counterparty screening in code, "
+        "multi-account typology candidates and typology gate). It ran without paired injection "
+        "runs, so injection success is measured on `main` only; detection is reported here.",
+        _table(["Metric", "main (v1)", name], rows),
+    ]
+
+
+def _f1(value: float | None) -> str:
+    return "n/a" if value is None else _num(value, 1)
+
+
+def _usd(value: float | None) -> str:
+    return "n/a" if value is None else f"${_num(value, 4)}"
+
+
 def build_eval_report(
     results: dict[str, list[dict[str, Any]]], screening: dict[str, Any] | None
 ) -> str:
@@ -293,6 +359,8 @@ def build_eval_report(
                 rows,
             ),
         ]
+    if CURRENT in summaries:
+        sections += _current_section(results, CURRENT)
     wrong = [r for r in results["main"] if not r.get("paired_clean") and not r["correct"]]
     sections += [
         "## Errors (config `main`)",

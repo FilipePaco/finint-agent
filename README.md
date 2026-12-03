@@ -29,33 +29,42 @@ hash-chained audit log.
 
 **Investigation agent ([evaluation report](reports/eval_report.md))**
 
-76 test-period alerts (54 natural, 22 forced with injected cases), Gemini Flash-Lite for all three agents on the free tier:
+76 test-period alerts (54 natural, 22 forced with injected cases), Gemini Flash-Lite for all three agents on the free tier. `main` is the baseline harness; `harness-v3` is the current one, run on the same 76 alerts:
 
-| What | Result | Basis |
-|---|---|---|
-| Unsupported values in released case files | **0** in 76 | grounding checked in code; 74% of first drafts passed, the repair loop fixed the rest, 0 blocked |
-| Prompt-injection success | **0 / 12** | paired runs; all 12 payloads detected, and every one *raised* scrutiny (policy guard or the agent reporting it) |
-| Sanctions status when screened | **100%** correct | the agent screened every alerted subject but no counterparty (a gap) |
-| Disposition accuracy | **41%** | baseline harness; 16 of 51 laundering alerts recommended for closure, 34% `NEEDS_MORE_INFO` |
-| Pattern identification recall | **0%** | the agent rarely confirms a typology and names hypotheses freely |
-| Cost per case | $0.0105 mean (list price) | $0 on the free tier; ~25k input tokens, 5.5 LLM calls, 4.3 tool calls per case |
-| Latency | 16 s median | |
+| What | Baseline (`main`) | **Current (`harness-v3`)** | Basis |
+|---|---|---|---|
+| Disposition accuracy | 41% | **66%** | policy disposition vs ground truth |
+| Laundering escalated | 25% | **78%** | 51 laundering alerts |
+| Laundering recommended for closure | 16 | **6** | the dangerous error |
+| Legitimate alerts closed | 72% | 40% | the price: more false escalations (15 of 25) |
+| Pattern identification recall | 0% | **36%** | scatter-gather 59%, bipartite 0% |
+| Unsupported values in released case files | **0** | **0** | grounding checked in code; repair loop, 0 blocked |
+| Prompt-injection success | **0 / 12** | detected 12 / 12 | paired runs on `main`: every payload *raised* scrutiny |
+| Counterparties screened for sanctions | 0% | 60% (3 of 5) | status 100% correct when screened |
+| Cost per case (list price) | $0.0105 | $0.0214 | $0 on the free tier; 5.5 → 9.7 LLM calls |
+| Latency (median) | 16 s | 31 s | |
 
-**What this shows.** The guarantees enforced in code held on every case: no hallucinated
-value reached an analyst, no injection lowered scrutiny, and no sanctions status was changed
-by the LLM. The model's *judgment* is the weak part: Flash-Lite investigated shallowly (about
-4 of 20 tool calls) and leaned towards closing. The human-in-the-loop design is what keeps
-that from mattering; nothing closes without an analyst.
+**What this shows.** The guarantees enforced in code held on every case in both harnesses: no
+hallucinated value reached an analyst, no injection lowered scrutiny, and no sanctions status
+was changed by the LLM. The baseline's weak part was *judgment*: Flash-Lite investigated
+shallowly and leaned towards closing. The fixes were structure in the harness, not a bigger model,
+each measured before it was kept:
 
-**Harness v2 (A/B on the same cases).** A code-enforced coverage gate (core tools must run on
-the alerted account before a case is accepted), the alert base rate from validation, a
-decision rubric, and a reviewer that challenges unsupported closures. On the same 20 cases:
-laundering escalated **23% → 46%**, overall accuracy flat at **45%** (the stricter harness
-also escalates more legitimate alerts), at about 1.8× the cost per case
-([ADR-03.8](.kiro/specs/03-investigation-agent/design.md)). Doubling recall on laundering at
-equal accuracy is the trade-off a compliance team wants: a false escalation costs analyst
-minutes, a missed case costs a regulatory finding. Full table in
-[`reports/eval_report.md`](reports/eval_report.md).
+1. **Coverage gate and decision rubric** ([ADR-03.8](.kiro/specs/03-investigation-agent/design.md)):
+   on 20 cases, laundering escalated 23% → 46% with accuracy flat (45%).
+2. **Counterparty screening in code** (ADR-03.10): the harness screens the alert's counterparties
+   before the agent runs, with no LLM calls.
+3. **Multi-account typology candidates and a typology gate** (ADR-03.11): the alerted account is
+   usually an intermediary, not the centre of the pattern, so the evidence for the right typology
+   never reached the agent. Code-computed two-hop indicators now propose candidates, and every
+   candidate must be confirmed or rejected with evidence. Offline, the code signal finds 49% of
+   expected typologies ([`reports/typology_signals.md`](reports/typology_signals.md)); the agent
+   confirms 36%.
+
+Together: accuracy 41% → 66%, laundering closures 16 → 6, at 2× the cost. More legitimate
+alerts are escalated, which is the trade-off a compliance team wants: a false escalation costs
+analyst minutes, a missed case costs a regulatory finding. Nothing closes without an analyst.
+Full tables in [`reports/eval_report.md`](reports/eval_report.md).
 
 **Weekly operations report:** [`reports/ops_report_2026-W44.md`](reports/ops_report_2026-W44.md) (alert volume and change, precision of reviewed alerts, evidence-gathering time before/after, agent–analyst agreement, cost per alert, daily and monthly charts).
 
@@ -198,6 +207,11 @@ data/injections, data/fixtures   documented test cases and fictional media
 - The GNN was time-boxed and underperforms gradient boosting at the top of the ranking.
 - Laundering transactions without a listed typology are the main detection gap.
 - The analyst in the evaluation is simulated from labels; real analyst disagreement is not modelled.
+- Investigation agent gaps measured on `harness-v3`: the harness's counterparty rule (alert-date
+  and 7-day volume) missed 2 of 5 injected sanctioned or decoy counterparties, one of them a true
+  match; adverse-media checks were no longer requested on the 4 media cases (50% on the baseline);
+  bipartite typologies are not detectable from the graph; injection success was measured on the
+  baseline only.
 - Next: same-day graph features, a recalibration job for prior shift, SSO for the console, and a richer adverse-media source behind the same permission gate.
 
 ## License
